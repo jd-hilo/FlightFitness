@@ -6,7 +6,6 @@ import { AppLoadingCross } from '@/components/AppLoadingCross';
 import { FlightTabBar } from '@/components/FlightTabBar';
 import { VerseCelebrationModal } from '@/components/VerseCelebrationModal';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
-import { tabFade } from '@/constants/screenFade';
 import { theme } from '@/constants/theme';
 import { pullProfileFirstNameIntoStore } from '@/lib/api/profileFirstName';
 import { pullProfileOnboardingIntoStore } from '@/lib/api/profileOnboarding';
@@ -72,19 +71,12 @@ export default function TabLayout() {
         tabBar={(props) => <FlightTabBar {...props} />}
         screenOptions={{
           headerShown: useClientOnlyValue(false, false),
-          ...tabFade,
+          // The navigator's native fade can leave a revisited tab stuck at opacity 0 (a black
+          // screen). Each tab fades its own content in with `FadeInOnFocus` instead.
+          animation: 'none',
         }}>
         <Tabs.Screen name="index" options={{ title: 'Fitness' }} />
-        <Tabs.Screen
-          name="train"
-          options={{
-            title: 'Train',
-            href: null,
-            // The tab transition drops this fade after the screen has been opened once.
-            // Train fades its own content every time it is focused instead.
-            animation: 'none',
-          }}
-        />
+        <Tabs.Screen name="train" options={{ title: 'Train', href: null }} />
         <Tabs.Screen name="fuel" options={{ title: 'Fuel', href: null }} />
         <Tabs.Screen name="faith" options={{ title: 'Faith' }} />
         <Tabs.Screen name="elite" options={{ title: 'Progress' }} />

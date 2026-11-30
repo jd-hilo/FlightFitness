@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CoachChatHeaderButton } from '@/components/CoachChatHeaderButton';
+import { FadeInOnFocus } from '@/components/FadeInOnFocus';
 import { FrostedCard, SheenTile } from '@/components/FrostedCard';
 import { ProgressRing } from '@/components/progress/TrendLine';
 import { SunriseBackdrop } from '@/components/SunriseBackdrop';
@@ -176,200 +177,202 @@ export default function HomeScreen() {
   ];
 
   return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
-        showsVerticalScrollIndicator={false}>
-        <SunriseBackdrop
-          height={insets.top + TODAY_CARD_TOP + 120}
-          horizonY={insets.top + TODAY_CARD_TOP - 14}
-          topScrim={insets.top + 150}
-        />
+    <FadeInOnFocus>
+      <View style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
+          showsVerticalScrollIndicator={false}>
+          <SunriseBackdrop
+            height={insets.top + TODAY_CARD_TOP + 120}
+            horizonY={insets.top + TODAY_CARD_TOP - 14}
+            topScrim={insets.top + 150}
+          />
 
-        <View style={[styles.content, { paddingTop: insets.top + HEADER_TOP }]}>
-          <View style={styles.hero}>
-            <View style={styles.greetRow}>
-              <View style={styles.greetText}>
-                <Text style={styles.greeting}>{greetingForHour(new Date().getHours())}</Text>
-                <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
-                  {firstName || 'Welcome back'}
-                </Text>
-              </View>
-              <View style={styles.headerActions}>
-                {tier === 'coaching' ? (
-                  <CoachChatHeaderButton />
-                ) : hasEssentialsAccess(tier) ? null : (
-                  <Pressable
-                    style={({ pressed }) => [styles.upgradeBtn, pressed && styles.pressed]}
-                    onPress={() => router.push(paywallHref('home'))}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Upgrade your plan">
-                    <LinearGradient
-                      colors={['#F8F1E0', '#EBD5AE', '#C4A46C', '#EFE2C4']}
-                      locations={[0, 0.32, 0.72, 1]}
-                      start={{ x: 0.15, y: 0 }}
-                      end={{ x: 0.85, y: 1 }}
-                      style={styles.upgradeMetal}>
+          <View style={[styles.content, { paddingTop: insets.top + HEADER_TOP }]}>
+            <View style={styles.hero}>
+              <View style={styles.greetRow}>
+                <View style={styles.greetText}>
+                  <Text style={styles.greeting}>{greetingForHour(new Date().getHours())}</Text>
+                  <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
+                    {firstName || 'Welcome back'}
+                  </Text>
+                </View>
+                <View style={styles.headerActions}>
+                  {tier === 'coaching' ? (
+                    <CoachChatHeaderButton />
+                  ) : hasEssentialsAccess(tier) ? null : (
+                    <Pressable
+                      style={({ pressed }) => [styles.upgradeBtn, pressed && styles.pressed]}
+                      onPress={() => router.push(paywallHref('home'))}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Upgrade your plan">
                       <LinearGradient
-                        colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
-                        start={{ x: 0.5, y: 0 }}
-                        end={{ x: 0.5, y: 0.55 }}
-                        style={styles.upgradeSheen}
-                      />
-                      <Text style={styles.upgradeBtnTxt}>Upgrade</Text>
-                    </LinearGradient>
-                  </Pressable>
-                )}
+                        colors={['#F8F1E0', '#EBD5AE', '#C4A46C', '#EFE2C4']}
+                        locations={[0, 0.32, 0.72, 1]}
+                        start={{ x: 0.15, y: 0 }}
+                        end={{ x: 0.85, y: 1 }}
+                        style={styles.upgradeMetal}>
+                        <LinearGradient
+                          colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
+                          start={{ x: 0.5, y: 0 }}
+                          end={{ x: 0.5, y: 0.55 }}
+                          style={styles.upgradeSheen}
+                        />
+                        <Text style={styles.upgradeBtnTxt}>Upgrade</Text>
+                      </LinearGradient>
+                    </Pressable>
+                  )}
+                </View>
               </View>
+              <Text style={styles.tagline}>
+                Stronger body. Deeper faith.{'\n'}Same mission.
+              </Text>
             </View>
-            <Text style={styles.tagline}>
-              Stronger body. Deeper faith.{'\n'}Same mission.
+
+            <Pressable
+              onPress={onTodayPress}
+              style={({ pressed }) => pressed && styles.pressed}
+              accessibilityRole="button"
+              accessibilityLabel={`${todayTitle}. ${todayMeta}`}>
+              <FrostedCard style={styles.todayCard} intensity={22} glow>
+                <Text style={styles.kicker}>{activeSession ? 'Resume' : 'Today'}</Text>
+                <View style={styles.todayRow}>
+                  <View style={styles.todayText}>
+                    <Text
+                      style={styles.todayTitle}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}>
+                      {todayTitle}
+                    </Text>
+                    <Text style={styles.todayMeta} numberOfLines={1}>
+                      {todayMeta}
+                    </Text>
+                  </View>
+                  <LinearGradient
+                    colors={['#F6EAD3', '#D8C29C']}
+                    start={{ x: 0.2, y: 0 }}
+                    end={{ x: 0.8, y: 1 }}
+                    style={styles.playBtn}>
+                    <MaterialIcons
+                      name={hasWorkouts || activeSession ? 'play-arrow' : 'add'}
+                      size={30}
+                      color={theme.colors.onChampagne}
+                    />
+                  </LinearGradient>
+                </View>
+                <View style={styles.segments}>
+                  {Array.from({ length: segments.total }).map((_, i) => (
+                    <View
+                      key={i}
+                      style={[styles.segment, i < segments.filled && styles.segmentFilled]}
+                    />
+                  ))}
+                </View>
+              </FrostedCard>
+            </Pressable>
+
+            <Text style={styles.weekLabel}>
+              This week · {weekCount} of {weeklyGoal}
             </Text>
-          </View>
+            <View style={styles.weekRow}>
+              {weekDays.map((d) => (
+                <View
+                  key={d.key}
+                  style={[
+                    styles.dayCircle,
+                    d.done && styles.dayCircleDone,
+                    d.isToday && styles.dayCircleToday,
+                  ]}>
+                  {d.done ? (
+                    <MaterialIcons
+                      name="check"
+                      size={17}
+                      color={d.isToday ? theme.colors.champagne : theme.colors.onBackground}
+                    />
+                  ) : (
+                    <Text style={[styles.dayLetter, d.isToday && styles.dayLetterToday]}>
+                      {d.letter}
+                    </Text>
+                  )}
+                </View>
+              ))}
+            </View>
 
-          <Pressable
-            onPress={onTodayPress}
-            style={({ pressed }) => pressed && styles.pressed}
-            accessibilityRole="button"
-            accessibilityLabel={`${todayTitle}. ${todayMeta}`}>
-            <FrostedCard style={styles.todayCard} intensity={22} glow>
-              <Text style={styles.kicker}>{activeSession ? 'Resume' : 'Today'}</Text>
-              <View style={styles.todayRow}>
-                <View style={styles.todayText}>
-                  <Text
-                    style={styles.todayTitle}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.72}>
-                    {todayTitle}
+            <Text style={styles.sectionTitle}>Quick Actions</Text>
+            <View style={styles.actionsRow}>
+              {quickActions.map((a) => (
+                <Pressable
+                  key={a.key}
+                  style={({ pressed }) => [styles.actionPress, pressed && styles.pressed]}
+                  onPress={a.onPress}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.label.replace('\n', ' ')}>
+                  <SheenTile style={styles.actionTile}>
+                    <MaterialIcons name={a.icon} size={26} color={theme.colors.champagne} />
+                    <Text style={styles.actionLabel} numberOfLines={2}>
+                      {a.label}
+                    </Text>
+                  </SheenTile>
+                </Pressable>
+              ))}
+            </View>
+
+            <Text style={styles.sectionTitle}>Current Focus</Text>
+            <Pressable
+              onPress={() => router.push('/(tabs)/faith')}
+              style={({ pressed }) => pressed && styles.pressed}
+              accessibilityRole="button"
+              accessibilityLabel={`Current focus: ${reading.title}, ${reading.reference}. ${weekCount} of ${weeklyGoal} sessions this week`}>
+              <SheenTile style={styles.focusCard}>
+                <View style={styles.focusRing}>
+                  <ProgressRing
+                    value={weekCount / weeklyGoal}
+                    size={52}
+                    stroke={4.5}
+                    color={theme.colors.champagne}
+                  />
+                </View>
+                <View style={styles.focusText}>
+                  <Text style={styles.focusTitle} numberOfLines={1}>
+                    {reading.title}
                   </Text>
-                  <Text style={styles.todayMeta} numberOfLines={1}>
-                    {todayMeta}
+                  <Text style={styles.focusMeta} numberOfLines={1}>
+                    {reading.reference}
                   </Text>
                 </View>
-                <LinearGradient
-                  colors={['#F6EAD3', '#D8C29C']}
-                  start={{ x: 0.2, y: 0 }}
-                  end={{ x: 0.8, y: 1 }}
-                  style={styles.playBtn}>
-                  <MaterialIcons
-                    name={hasWorkouts || activeSession ? 'play-arrow' : 'add'}
-                    size={30}
-                    color={theme.colors.onChampagne}
-                  />
-                </LinearGradient>
-              </View>
-              <View style={styles.segments}>
-                {Array.from({ length: segments.total }).map((_, i) => (
-                  <View
-                    key={i}
-                    style={[styles.segment, i < segments.filled && styles.segmentFilled]}
-                  />
-                ))}
-              </View>
-            </FrostedCard>
-          </Pressable>
-
-          <Text style={styles.weekLabel}>
-            This week · {weekCount} of {weeklyGoal}
-          </Text>
-          <View style={styles.weekRow}>
-            {weekDays.map((d) => (
-              <View
-                key={d.key}
-                style={[
-                  styles.dayCircle,
-                  d.done && styles.dayCircleDone,
-                  d.isToday && styles.dayCircleToday,
-                ]}>
-                {d.done ? (
-                  <MaterialIcons
-                    name="check"
-                    size={17}
-                    color={d.isToday ? theme.colors.champagne : theme.colors.onBackground}
-                  />
-                ) : (
-                  <Text style={[styles.dayLetter, d.isToday && styles.dayLetterToday]}>
-                    {d.letter}
-                  </Text>
-                )}
-              </View>
-            ))}
-          </View>
-
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.actionsRow}>
-            {quickActions.map((a) => (
-              <Pressable
-                key={a.key}
-                style={({ pressed }) => [styles.actionPress, pressed && styles.pressed]}
-                onPress={a.onPress}
-                accessibilityRole="button"
-                accessibilityLabel={a.label.replace('\n', ' ')}>
-                <SheenTile style={styles.actionTile}>
-                  <MaterialIcons name={a.icon} size={26} color={theme.colors.champagne} />
-                  <Text style={styles.actionLabel} numberOfLines={2}>
-                    {a.label}
-                  </Text>
-                </SheenTile>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={styles.sectionTitle}>Current Focus</Text>
-          <Pressable
-            onPress={() => router.push('/(tabs)/faith')}
-            style={({ pressed }) => pressed && styles.pressed}
-            accessibilityRole="button"
-            accessibilityLabel={`Current focus: ${reading.title}, ${reading.reference}. ${weekCount} of ${weeklyGoal} sessions this week`}>
-            <SheenTile style={styles.focusCard}>
-              <View style={styles.focusRing}>
-                <ProgressRing
-                  value={weekCount / weeklyGoal}
-                  size={52}
-                  stroke={4.5}
-                  color={theme.colors.champagne}
-                />
-              </View>
-              <View style={styles.focusText}>
-                <Text style={styles.focusTitle} numberOfLines={1}>
-                  {reading.title}
-                </Text>
-                <Text style={styles.focusMeta} numberOfLines={1}>
-                  {reading.reference}
-                </Text>
-              </View>
-              <MaterialIcons name="chevron-right" size={24} color="rgba(255,255,255,0.55)" />
-            </SheenTile>
-          </Pressable>
-
-          <Text style={styles.sectionTitle}>Recent</Text>
-          {recent.length === 0 ? (
-            <SheenTile style={styles.emptyCard}>
-              <Text style={styles.muted}>Finished sessions will show up here.</Text>
-            </SheenTile>
-          ) : (
-            recent.map((session) => (
-              <SheenTile key={session.id} style={styles.sessionRow}>
-                <View style={styles.sessionIcon}>
-                  <MaterialIcons name="fitness-center" size={18} color={theme.colors.champagne} />
-                </View>
-                <View style={styles.sessionText}>
-                  <Text style={styles.sessionTitle} numberOfLines={1}>
-                    {session.title}
-                  </Text>
-                  <Text style={styles.sessionMeta} numberOfLines={1}>
-                    {formatRelativeDate(session.dateKey)}
-                  </Text>
-                </View>
-                <Text style={styles.sessionDuration}>{formatDuration(session.durationSec)}</Text>
+                <MaterialIcons name="chevron-right" size={24} color="rgba(255,255,255,0.55)" />
               </SheenTile>
-            ))
-          )}
-        </View>
-      </ScrollView>
-    </View>
+            </Pressable>
+
+            <Text style={styles.sectionTitle}>Recent</Text>
+            {recent.length === 0 ? (
+              <SheenTile style={styles.emptyCard}>
+                <Text style={styles.muted}>Finished sessions will show up here.</Text>
+              </SheenTile>
+            ) : (
+              recent.map((session) => (
+                <SheenTile key={session.id} style={styles.sessionRow}>
+                  <View style={styles.sessionIcon}>
+                    <MaterialIcons name="fitness-center" size={18} color={theme.colors.champagne} />
+                  </View>
+                  <View style={styles.sessionText}>
+                    <Text style={styles.sessionTitle} numberOfLines={1}>
+                      {session.title}
+                    </Text>
+                    <Text style={styles.sessionMeta} numberOfLines={1}>
+                      {formatRelativeDate(session.dateKey)}
+                    </Text>
+                  </View>
+                  <Text style={styles.sessionDuration}>{formatDuration(session.durationSec)}</Text>
+                </SheenTile>
+              ))
+            )}
+          </View>
+        </ScrollView>
+      </View>
+    </FadeInOnFocus>
   );
 }
 

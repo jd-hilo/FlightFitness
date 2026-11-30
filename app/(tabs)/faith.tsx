@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppLoadingCross } from '@/components/AppLoadingCross';
 import { DailyDevotionalPrompt } from '@/components/DailyDevotionalPrompt';
 import { ConfettiBurst } from '@/components/ConfettiBurst';
+import { FadeInOnFocus } from '@/components/FadeInOnFocus';
 import { FrostedCard, frostedTile, pageTitleStyle } from '@/components/FrostedCard';
 import { SunriseBackdrop, sunriseImage } from '@/components/SunriseBackdrop';
 import { theme } from '@/constants/theme';
@@ -170,245 +171,259 @@ export default function FaithScreen() {
       : 'Write today’s reflection';
 
   return (
-    <View style={styles.screen}>
-      <KeyboardAvoidingView
-        style={styles.kav}
-        behavior={Platform.OS === 'ios' ? 'height' : undefined}>
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive">
-          <SunriseBackdrop
-            height={insets.top + DEVO_CARD_BOTTOM + 150}
-            horizonY={insets.top + DEVO_CARD_BOTTOM - 8}
-            topScrim={insets.top + 120}
-          />
+    <FadeInOnFocus>
+      <View style={styles.screen}>
+        <KeyboardAvoidingView
+          style={styles.kav}
+          behavior={Platform.OS === 'ios' ? 'height' : undefined}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive">
+            <SunriseBackdrop
+              height={insets.top + DEVO_CARD_BOTTOM + 150}
+              horizonY={insets.top + DEVO_CARD_BOTTOM - 8}
+              topScrim={insets.top + 120}
+            />
 
-          <View style={[styles.content, { paddingTop: insets.top + HEADER_TOP }]}>
-            <View style={styles.headRow}>
-              <Text style={styles.head}>Faith</Text>
-              <Pressable
-                style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
-                onPress={() => router.push('/past-reflections')}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Past reflections">
-                <MaterialIcons name="calendar-today" size={24} color={theme.colors.onBackground} />
-              </Pressable>
-            </View>
-
-            <Pressable
-              onPress={toggleExpanded}
-              style={({ pressed }) => [styles.devoWrap, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`Today's devotional: ${reading.title}`}>
-              <FrostedCard style={styles.devoCard} intensity={36}>
-                <View style={styles.devoText}>
-                  <Text style={styles.kicker}>Today&apos;s devotional</Text>
-                  <Text
-                    style={styles.devoTitle}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}>
-                    {reading.title}
-                  </Text>
-                  <Text style={styles.devoRef} numberOfLines={1}>
-                    {reading.reference}
-                  </Text>
-                </View>
-                <MaterialIcons
-                  name={day.studyRead ? 'check-circle' : expanded ? 'expand-less' : 'chevron-right'}
-                  size={26}
-                  color={day.studyRead ? theme.colors.champagne : theme.colors.onBackground}
-                />
-              </FrostedCard>
-            </Pressable>
-
-            <Text style={styles.quote}>“{reading.passage}”</Text>
-            <Text style={styles.quoteRef}>{reading.reference}</Text>
-
-            <Pressable
-              style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-              onPress={toggleExpanded}
-              accessibilityRole="button">
-              <Text style={styles.primaryBtnTxt}>
-                {expanded ? 'Hide Devotional' : 'Read Full Devotional'}
-              </Text>
-            </Pressable>
-
-            {expanded ? (
-              <View style={[styles.studyCard, day.studyRead && styles.cardDone]}>
-                {apiLoading ? (
-                  <View style={styles.passageLoading}>
-                    <AppLoadingCross size="small" />
-                    <Text style={styles.muted}>Loading passage…</Text>
-                  </View>
-                ) : (
-                  <>
-                    {apiMeta ? <Text style={styles.apiMeta}>{apiMeta}</Text> : null}
-                    <Text style={styles.readingPassage}>{apiText?.trim() ?? reading.passage}</Text>
-                    {apiError && !apiText ? (
-                      <Text style={styles.smallNote}>
-                        Showing shortened offline text. The full passage loads automatically when
-                        you&apos;re online.
-                      </Text>
-                    ) : null}
-                  </>
-                )}
-                <Text style={styles.readingReflect}>{reading.reflection}</Text>
-                <Text style={styles.smallNote}>
-                  Passage from <Text style={styles.smallNoteEm}>bible-api.com</Text> (public
-                  domain).
-                </Text>
-
-                <View style={styles.checkOffWrap}>
-                  <Pressable
-                    style={[styles.checkOffBtn, day.studyRead && styles.checkOffBtnDone]}
-                    onPress={onToggleStudyRead}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      day.studyRead ? 'Mark devotional as not read' : 'Mark devotional as read'
-                    }>
-                    <TaskCheck done={day.studyRead} />
-                    <Text style={[styles.checkOffTxt, day.studyRead && styles.checkOffTxtDone]}>
-                      {day.studyRead ? 'Completed — nice work' : 'Mark as read'}
-                    </Text>
-                  </Pressable>
-                  <ConfettiBurst playKey={studyConfettiKey} />
-                </View>
-              </View>
-            ) : null}
-
-            <Pressable
-              style={({ pressed }) => [styles.reflectTile, pressed && styles.pressed]}
-              onPress={() => journalRef.current?.focus()}
-              accessibilityRole="button"
-              accessibilityLabel={`Reflection. ${reflectionStatus}`}>
-              <MaterialIcons
-                name={day.journalDone ? 'check-circle-outline' : 'edit'}
-                size={26}
-                color={day.journalDone ? theme.colors.champagne : theme.colors.onBackground}
-              />
-              <Text style={styles.reflectTitle} numberOfLines={1}>
-                Reflection
-              </Text>
-              <Text style={styles.reflectSub} numberOfLines={1}>
-                {reflectionStatus}
-              </Text>
-              {faithStreak > 0 ? (
-                <View style={styles.streakChip}>
+            <View style={[styles.content, { paddingTop: insets.top + HEADER_TOP }]}>
+              <View style={styles.headRow}>
+                <Text style={styles.head}>Faith</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+                  onPress={() => router.push('/past-reflections')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Past reflections">
                   <MaterialIcons
-                    name="local-fire-department"
-                    size={14}
-                    color={theme.colors.champagne}
+                    name="calendar-today"
+                    size={24}
+                    color={theme.colors.onBackground}
                   />
-                  <Text style={styles.streakChipTxt}>{faithStreak}</Text>
+                </Pressable>
+              </View>
+
+              <Pressable
+                onPress={toggleExpanded}
+                style={({ pressed }) => [styles.devoWrap, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`Today's devotional: ${reading.title}`}>
+                <FrostedCard style={styles.devoCard} intensity={36}>
+                  <View style={styles.devoText}>
+                    <Text style={styles.kicker}>Today&apos;s devotional</Text>
+                    <Text
+                      style={styles.devoTitle}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}>
+                      {reading.title}
+                    </Text>
+                    <Text style={styles.devoRef} numberOfLines={1}>
+                      {reading.reference}
+                    </Text>
+                  </View>
+                  <MaterialIcons
+                    name={
+                      day.studyRead ? 'check-circle' : expanded ? 'expand-less' : 'chevron-right'
+                    }
+                    size={26}
+                    color={day.studyRead ? theme.colors.champagne : theme.colors.onBackground}
+                  />
+                </FrostedCard>
+              </Pressable>
+
+              <Text style={styles.quote}>“{reading.passage}”</Text>
+              <Text style={styles.quoteRef}>{reading.reference}</Text>
+
+              <Pressable
+                style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+                onPress={toggleExpanded}
+                accessibilityRole="button">
+                <Text style={styles.primaryBtnTxt}>
+                  {expanded ? 'Hide Devotional' : 'Read Full Devotional'}
+                </Text>
+              </Pressable>
+
+              {expanded ? (
+                <View style={[styles.studyCard, day.studyRead && styles.cardDone]}>
+                  {apiLoading ? (
+                    <View style={styles.passageLoading}>
+                      <AppLoadingCross size="small" />
+                      <Text style={styles.muted}>Loading passage…</Text>
+                    </View>
+                  ) : (
+                    <>
+                      {apiMeta ? <Text style={styles.apiMeta}>{apiMeta}</Text> : null}
+                      <Text style={styles.readingPassage}>
+                        {apiText?.trim() ?? reading.passage}
+                      </Text>
+                      {apiError && !apiText ? (
+                        <Text style={styles.smallNote}>
+                          Showing shortened offline text. The full passage loads automatically when
+                          you&apos;re online.
+                        </Text>
+                      ) : null}
+                    </>
+                  )}
+                  <Text style={styles.readingReflect}>{reading.reflection}</Text>
+                  <Text style={styles.smallNote}>
+                    Passage from <Text style={styles.smallNoteEm}>bible-api.com</Text> (public
+                    domain).
+                  </Text>
+
+                  <View style={styles.checkOffWrap}>
+                    <Pressable
+                      style={[styles.checkOffBtn, day.studyRead && styles.checkOffBtnDone]}
+                      onPress={onToggleStudyRead}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        day.studyRead ? 'Mark devotional as not read' : 'Mark devotional as read'
+                      }>
+                      <TaskCheck done={day.studyRead} />
+                      <Text style={[styles.checkOffTxt, day.studyRead && styles.checkOffTxtDone]}>
+                        {day.studyRead ? 'Completed — nice work' : 'Mark as read'}
+                      </Text>
+                    </Pressable>
+                    <ConfettiBurst playKey={studyConfettiKey} />
+                  </View>
                 </View>
               ) : null}
-            </Pressable>
 
-            <Text style={[styles.section, styles.sectionHeading]}>Recent</Text>
-            {recent.map((item, i) => (
               <Pressable
-                key={item.dateKey}
-                style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
-                onPress={() => setOpenRecent(item)}
+                style={({ pressed }) => [styles.reflectTile, pressed && styles.pressed]}
+                onPress={() => journalRef.current?.focus()}
                 accessibilityRole="button"
-                accessibilityLabel={item.reading.title}>
-                <View style={styles.thumb}>
-                  <Image source={sunriseImage} resizeMode="cover" style={styles.thumbImg} />
-                  <View
-                    style={[
-                      StyleSheet.absoluteFill,
-                      { backgroundColor: THUMB_TINTS[i % THUMB_TINTS.length] },
-                    ]}
-                  />
-                </View>
-                <View style={styles.recentText}>
-                  <Text style={styles.recentTitle} numberOfLines={1}>
-                    {item.reading.title}
-                  </Text>
-                  <Text style={styles.recentMeta} numberOfLines={1}>
-                    {item.reading.reference} · {item.label}
-                  </Text>
-                </View>
-                {item.read ? (
-                  <MaterialIcons name="check-circle" size={18} color={theme.colors.champagne} />
+                accessibilityLabel={`Reflection. ${reflectionStatus}`}>
+                <MaterialIcons
+                  name={day.journalDone ? 'check-circle-outline' : 'edit'}
+                  size={26}
+                  color={day.journalDone ? theme.colors.champagne : theme.colors.onBackground}
+                />
+                <Text style={styles.reflectTitle} numberOfLines={1}>
+                  Reflection
+                </Text>
+                <Text style={styles.reflectSub} numberOfLines={1}>
+                  {reflectionStatus}
+                </Text>
+                {faithStreak > 0 ? (
+                  <View style={styles.streakChip}>
+                    <MaterialIcons
+                      name="local-fire-department"
+                      size={14}
+                      color={theme.colors.champagne}
+                    />
+                    <Text style={styles.streakChipTxt}>{faithStreak}</Text>
+                  </View>
                 ) : null}
-                <MaterialIcons name="chevron-right" size={24} color="rgba(255,255,255,0.55)" />
               </Pressable>
-            ))}
 
-            <View style={styles.sectionRow}>
-              <Text style={styles.section}>Today&apos;s reflection</Text>
-              <Pressable
-                onPress={() => router.push('/past-reflections')}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="See all past reflections">
-                <Text style={styles.seeAll}>See All</Text>
-              </Pressable>
-            </View>
-            <View style={[styles.journalCard, day.journalDone && styles.cardDone]}>
-              <Pressable style={styles.journalHeader} onPress={() => toggleJournalDone(dateKey)}>
-                <TaskCheck done={day.journalDone} />
-                <View style={styles.journalHeaderText}>
-                  <Text style={styles.promptLabel}>
-                    {coachPrompt ? 'From your coach' : 'Reflect'}
-                  </Text>
-                  {coachPrompt?.title ? (
-                    <Text style={styles.promptText}>{coachPrompt.title}</Text>
+              <Text style={[styles.section, styles.sectionHeading]}>Recent</Text>
+              {recent.map((item, i) => (
+                <Pressable
+                  key={item.dateKey}
+                  style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
+                  onPress={() => setOpenRecent(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.reading.title}>
+                  <View style={styles.thumb}>
+                    <Image source={sunriseImage} resizeMode="cover" style={styles.thumbImg} />
+                    <View
+                      style={[
+                        StyleSheet.absoluteFill,
+                        {
+                          backgroundColor: THUMB_TINTS[i % THUMB_TINTS.length],
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.recentText}>
+                    <Text style={styles.recentTitle} numberOfLines={1}>
+                      {item.reading.title}
+                    </Text>
+                    <Text style={styles.recentMeta} numberOfLines={1}>
+                      {item.reading.reference} · {item.label}
+                    </Text>
+                  </View>
+                  {item.read ? (
+                    <MaterialIcons name="check-circle" size={18} color={theme.colors.champagne} />
                   ) : null}
-                  <Text style={styles.promptText}>{coachPrompt?.body ?? reading.studyPrompt}</Text>
-                </View>
-              </Pressable>
-              <TextInput
-                ref={journalRef}
-                style={styles.journalInput}
-                placeholder="e.g. The passage reminds me to trust God when training feels slow…"
-                placeholderTextColor={theme.colors.onSurfaceVariant}
-                value={day.journalLine}
-                onChangeText={(t) => setJournalLine(dateKey, t)}
-                multiline
-                returnKeyType="done"
-                submitBehavior="blurAndSubmit"
-                maxLength={280}
-                onSubmitEditing={() => markJournalReflectionComplete(dateKey)}
-                onFocus={scrollJournalIntoView}
-              />
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+                  <MaterialIcons name="chevron-right" size={24} color="rgba(255,255,255,0.55)" />
+                </Pressable>
+              ))}
 
-      <Modal
-        visible={openRecent != null}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setOpenRecent(null)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setOpenRecent(null)}>
-          <Pressable style={styles.modalCard} onPress={() => {}}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderText}>
-                <Text style={styles.kicker}>{openRecent?.label}</Text>
-                <Text style={styles.modalTitle}>{openRecent?.reading.title}</Text>
-                <Text style={styles.devoRef}>{openRecent?.reading.reference}</Text>
+              <View style={styles.sectionRow}>
+                <Text style={styles.section}>Today&apos;s reflection</Text>
+                <Pressable
+                  onPress={() => router.push('/past-reflections')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="See all past reflections">
+                  <Text style={styles.seeAll}>See All</Text>
+                </Pressable>
               </View>
-              <Pressable onPress={() => setOpenRecent(null)} hitSlop={12}>
-                <MaterialIcons name="close" size={22} color={theme.colors.onSurfaceVariant} />
-              </Pressable>
+              <View style={[styles.journalCard, day.journalDone && styles.cardDone]}>
+                <Pressable style={styles.journalHeader} onPress={() => toggleJournalDone(dateKey)}>
+                  <TaskCheck done={day.journalDone} />
+                  <View style={styles.journalHeaderText}>
+                    <Text style={styles.promptLabel}>
+                      {coachPrompt ? 'From your coach' : 'Reflect'}
+                    </Text>
+                    {coachPrompt?.title ? (
+                      <Text style={styles.promptText}>{coachPrompt.title}</Text>
+                    ) : null}
+                    <Text style={styles.promptText}>
+                      {coachPrompt?.body ?? reading.studyPrompt}
+                    </Text>
+                  </View>
+                </Pressable>
+                <TextInput
+                  ref={journalRef}
+                  style={styles.journalInput}
+                  placeholder="e.g. The passage reminds me to trust God when training feels slow…"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  value={day.journalLine}
+                  onChangeText={(t) => setJournalLine(dateKey, t)}
+                  multiline
+                  returnKeyType="done"
+                  submitBehavior="blurAndSubmit"
+                  maxLength={280}
+                  onSubmitEditing={() => markJournalReflectionComplete(dateKey)}
+                  onFocus={scrollJournalIntoView}
+                />
+              </View>
             </View>
-            <ScrollView style={styles.modalScroll}>
-              <Text style={styles.readingPassage}>“{openRecent?.reading.passage}”</Text>
-              <Text style={styles.readingReflect}>{openRecent?.reading.reflection}</Text>
-            </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+
+        <Modal
+          visible={openRecent != null}
+          animationType="fade"
+          transparent
+          onRequestClose={() => setOpenRecent(null)}>
+          <Pressable style={styles.modalBackdrop} onPress={() => setOpenRecent(null)}>
+            <Pressable style={styles.modalCard} onPress={() => {}}>
+              <View style={styles.modalHeader}>
+                <View style={styles.modalHeaderText}>
+                  <Text style={styles.kicker}>{openRecent?.label}</Text>
+                  <Text style={styles.modalTitle}>{openRecent?.reading.title}</Text>
+                  <Text style={styles.devoRef}>{openRecent?.reading.reference}</Text>
+                </View>
+                <Pressable onPress={() => setOpenRecent(null)} hitSlop={12}>
+                  <MaterialIcons name="close" size={22} color={theme.colors.onSurfaceVariant} />
+                </Pressable>
+              </View>
+              <ScrollView style={styles.modalScroll}>
+                <Text style={styles.readingPassage}>“{openRecent?.reading.passage}”</Text>
+                <Text style={styles.readingReflect}>{openRecent?.reading.reflection}</Text>
+              </ScrollView>
+            </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
-      <DailyDevotionalPrompt />
-    </View>
+        </Modal>
+        <DailyDevotionalPrompt />
+      </View>
+    </FadeInOnFocus>
   );
 }
 

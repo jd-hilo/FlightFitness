@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FadeInOnFocus } from '@/components/FadeInOnFocus';
 import { frostedTile, pageTitleStyle } from '@/components/FrostedCard';
 import { WeightProgressChart } from '@/components/home/WeightProgressChart';
 import { ProgressRing, TrendLine } from '@/components/progress/TrendLine';
@@ -68,243 +69,245 @@ export default function ProgressScreen() {
       : onboardingWeight;
 
   return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 120 },
-        ]}
-        showsVerticalScrollIndicator={false}>
-        <View style={styles.headRow}>
-          <Text style={styles.title}>Progress</Text>
-          <Pressable
-            style={({ pressed }) => [styles.moreBtn, pressed && styles.pressed]}
-            onPress={() => router.push('/settings' as Href)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Profile and settings">
-            <MaterialIcons name="more-horiz" size={22} color={theme.colors.onBackground} />
-          </Pressable>
-        </View>
+    <FadeInOnFocus>
+      <View style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 120 },
+          ]}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.headRow}>
+            <Text style={styles.title}>Progress</Text>
+            <Pressable
+              style={({ pressed }) => [styles.moreBtn, pressed && styles.pressed]}
+              onPress={() => router.push('/settings' as Href)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Profile and settings">
+              <MaterialIcons name="more-horiz" size={22} color={theme.colors.onBackground} />
+            </Pressable>
+          </View>
 
-        <View style={styles.segment}>
-          {PROGRESS_RANGES.map((r) => {
-            const active = r.key === range;
-            return (
-              <Pressable
-                key={r.key}
-                style={[styles.segmentItem, active && styles.segmentItemActive]}
-                onPress={() => setRange(r.key)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}>
-                <Text
-                  style={[styles.segmentTxt, active && styles.segmentTxtActive]}
-                  numberOfLines={1}>
-                  {r.label}
+          <View style={styles.segment}>
+            {PROGRESS_RANGES.map((r) => {
+              const active = r.key === range;
+              return (
+                <Pressable
+                  key={r.key}
+                  style={[styles.segmentItem, active && styles.segmentItemActive]}
+                  onPress={() => setRange(r.key)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}>
+                  <Text
+                    style={[styles.segmentTxt, active && styles.segmentTxtActive]}
+                    numberOfLines={1}>
+                    {r.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.grid}>
+            <View style={styles.tile}>
+              <View style={styles.tileHead}>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  Workouts
                 </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.grid}>
-          <View style={styles.tile}>
-            <View style={styles.tileHead}>
-              <Text style={styles.tileLabel} numberOfLines={1}>
-                Workouts
+                <MaterialIcons name="bar-chart" size={24} color={theme.colors.champagne} />
+              </View>
+              <Text
+                style={styles.tileValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
+                {summary.workouts}
               </Text>
-              <MaterialIcons name="bar-chart" size={24} color={theme.colors.champagne} />
-            </View>
-            <Text
-              style={styles.tileValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}>
-              {summary.workouts}
-            </Text>
-            <Text style={styles.tileSub} numberOfLines={1}>
-              {summary.workoutsDelta}
-            </Text>
-          </View>
-          <View style={styles.tile}>
-            <View style={styles.tileHead}>
-              <Text style={styles.tileLabel} numberOfLines={1}>
-                Time Trained
-              </Text>
-              <MaterialIcons name="schedule" size={22} color={theme.colors.onBackground} />
-            </View>
-            <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
-              {formatTrained(summary.trainedSec)}
-            </Text>
-            <Text style={styles.tileSub} numberOfLines={1}>
-              {summary.timeDelta}
-            </Text>
-          </View>
-          <View style={styles.tile}>
-            <View style={styles.tileHead}>
-              <Text style={styles.tileLabel} numberOfLines={1}>
-                Consistency
-              </Text>
-              <ProgressRing value={summary.consistency} size={24} />
-            </View>
-            <Text
-              style={styles.tileValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}>
-              {Math.round(summary.consistency * 100)}%
-            </Text>
-            <Text style={styles.tileSub} numberOfLines={1}>
-              {summary.rangeCaption}
-            </Text>
-          </View>
-          <View style={styles.tile}>
-            <View style={styles.tileHead}>
-              <Text style={styles.tileLabel} numberOfLines={1}>
-                Streak
-              </Text>
-              <MaterialIcons name="local-fire-department" size={24} color={theme.colors.orange} />
-            </View>
-            <Text
-              style={styles.tileValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}>
-              {trainingStreak}
-            </Text>
-            <Text style={styles.tileSub} numberOfLines={1}>
-              {trainingStreak === 1 ? 'Day' : 'Days'}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              Strength Trend
-            </Text>
-            <View style={styles.trendRight}>
-              {trend.changePct != null ? (
-                <Text
-                  style={styles.trendPct}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}>
-                  {trend.changePct >= 0 ? '+' : ''}
-                  {trend.changePct}%
-                </Text>
-              ) : null}
               <Text style={styles.tileSub} numberOfLines={1}>
-                {trend.caption}
+                {summary.workoutsDelta}
               </Text>
             </View>
-          </View>
-          {hasVolume ? (
-            <TrendLine points={trend.points} />
-          ) : (
-            <Text style={styles.muted}>
-              Log weight and reps in a workout to see your lifted volume trend here.
-            </Text>
-          )}
-        </View>
-
-        <View style={styles.grid}>
-          <View style={styles.tile}>
-            <View style={styles.tileHead}>
-              <Text style={styles.tileLabel} numberOfLines={1}>
-                Devotionals
-              </Text>
-              <MaterialIcons name="menu-book" size={20} color={theme.colors.champagne} />
-            </View>
-            <Text
-              style={styles.tileValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}>
-              {summary.devotionals}
-            </Text>
-            <Text style={styles.tileSub} numberOfLines={1}>
-              {summary.devotionalsDelta}
-            </Text>
-          </View>
-          <View style={styles.tile}>
-            <View style={styles.tileHead}>
-              <Text style={styles.tileLabel} numberOfLines={1}>
-                Reflections
-              </Text>
-              <MaterialIcons name="edit" size={20} color={theme.colors.onBackground} />
-            </View>
-            <Text
-              style={styles.tileValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}>
-              {summary.reflections}
-            </Text>
-            <Text style={styles.tileSub} numberOfLines={1}>
-              {summary.reflectionsDelta}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              Faith Trend
-            </Text>
-            <View style={styles.trendRight}>
-              {faithTrend.changePct != null ? (
-                <Text
-                  style={styles.trendPct}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}>
-                  {faithTrend.changePct >= 0 ? '+' : ''}
-                  {faithTrend.changePct}%
+            <View style={styles.tile}>
+              <View style={styles.tileHead}>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  Time Trained
                 </Text>
-              ) : null}
+                <MaterialIcons name="schedule" size={22} color={theme.colors.onBackground} />
+              </View>
+              <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatTrained(summary.trainedSec)}
+              </Text>
               <Text style={styles.tileSub} numberOfLines={1}>
-                {faithTrend.caption}
+                {summary.timeDelta}
+              </Text>
+            </View>
+            <View style={styles.tile}>
+              <View style={styles.tileHead}>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  Consistency
+                </Text>
+                <ProgressRing value={summary.consistency} size={24} />
+              </View>
+              <Text
+                style={styles.tileValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
+                {Math.round(summary.consistency * 100)}%
+              </Text>
+              <Text style={styles.tileSub} numberOfLines={1}>
+                {summary.rangeCaption}
+              </Text>
+            </View>
+            <View style={styles.tile}>
+              <View style={styles.tileHead}>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  Streak
+                </Text>
+                <MaterialIcons name="local-fire-department" size={24} color={theme.colors.orange} />
+              </View>
+              <Text
+                style={styles.tileValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
+                {trainingStreak}
+              </Text>
+              <Text style={styles.tileSub} numberOfLines={1}>
+                {trainingStreak === 1 ? 'Day' : 'Days'}
               </Text>
             </View>
           </View>
-          {hasFaith ? (
-            <TrendLine points={faithTrend.points} />
-          ) : (
-            <Text style={styles.muted}>
-              Mark a devotional as read or finish a reflection to see your faith trend here.
-            </Text>
-          )}
-        </View>
 
-        <View style={[styles.card, styles.weightCard]}>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              Weight
-            </Text>
-            <Text
-              style={styles.weightNow}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}>
-              {latestWeight} lb
-              {targetWeight > 0 ? (
-                <Text style={styles.weightTarget}> → {targetWeight} lb</Text>
-              ) : null}
-            </Text>
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                Strength Trend
+              </Text>
+              <View style={styles.trendRight}>
+                {trend.changePct != null ? (
+                  <Text
+                    style={styles.trendPct}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}>
+                    {trend.changePct >= 0 ? '+' : ''}
+                    {trend.changePct}%
+                  </Text>
+                ) : null}
+                <Text style={styles.tileSub} numberOfLines={1}>
+                  {trend.caption}
+                </Text>
+              </View>
+            </View>
+            {hasVolume ? (
+              <TrendLine points={trend.points} />
+            ) : (
+              <Text style={styles.muted}>
+                Log weight and reps in a workout to see your lifted volume trend here.
+              </Text>
+            )}
           </View>
-          <WeightProgressChart
-            entries={chartEntries}
-            targetWeightLb={targetWeight > 0 ? targetWeight : undefined}
-          />
-        </View>
 
-        <View style={styles.verseCard}>
-          <Text style={styles.verseText}>“{verse.text}”</Text>
-          <Text style={styles.verseRef}>{verse.reference}</Text>
-        </View>
-      </ScrollView>
-    </View>
+          <View style={styles.grid}>
+            <View style={styles.tile}>
+              <View style={styles.tileHead}>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  Devotionals
+                </Text>
+                <MaterialIcons name="menu-book" size={20} color={theme.colors.champagne} />
+              </View>
+              <Text
+                style={styles.tileValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
+                {summary.devotionals}
+              </Text>
+              <Text style={styles.tileSub} numberOfLines={1}>
+                {summary.devotionalsDelta}
+              </Text>
+            </View>
+            <View style={styles.tile}>
+              <View style={styles.tileHead}>
+                <Text style={styles.tileLabel} numberOfLines={1}>
+                  Reflections
+                </Text>
+                <MaterialIcons name="edit" size={20} color={theme.colors.onBackground} />
+              </View>
+              <Text
+                style={styles.tileValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
+                {summary.reflections}
+              </Text>
+              <Text style={styles.tileSub} numberOfLines={1}>
+                {summary.reflectionsDelta}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                Faith Trend
+              </Text>
+              <View style={styles.trendRight}>
+                {faithTrend.changePct != null ? (
+                  <Text
+                    style={styles.trendPct}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}>
+                    {faithTrend.changePct >= 0 ? '+' : ''}
+                    {faithTrend.changePct}%
+                  </Text>
+                ) : null}
+                <Text style={styles.tileSub} numberOfLines={1}>
+                  {faithTrend.caption}
+                </Text>
+              </View>
+            </View>
+            {hasFaith ? (
+              <TrendLine points={faithTrend.points} />
+            ) : (
+              <Text style={styles.muted}>
+                Mark a devotional as read or finish a reflection to see your faith trend here.
+              </Text>
+            )}
+          </View>
+
+          <View style={[styles.card, styles.weightCard]}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                Weight
+              </Text>
+              <Text
+                style={styles.weightNow}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
+                {latestWeight} lb
+                {targetWeight > 0 ? (
+                  <Text style={styles.weightTarget}> → {targetWeight} lb</Text>
+                ) : null}
+              </Text>
+            </View>
+            <WeightProgressChart
+              entries={chartEntries}
+              targetWeightLb={targetWeight > 0 ? targetWeight : undefined}
+            />
+          </View>
+
+          <View style={styles.verseCard}>
+            <Text style={styles.verseText}>“{verse.text}”</Text>
+            <Text style={styles.verseRef}>{verse.reference}</Text>
+          </View>
+        </ScrollView>
+      </View>
+    </FadeInOnFocus>
   );
 }
 

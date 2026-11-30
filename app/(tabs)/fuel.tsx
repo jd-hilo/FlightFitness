@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppLoadingCross } from '@/components/AppLoadingCross';
 import { CoachChatHeaderButton } from '@/components/CoachChatHeaderButton';
+import { FadeInOnFocus } from '@/components/FadeInOnFocus';
 import { PlanStripEmptyHint } from '@/components/PlanStripEmptyHint';
 import { PlanUpgradeBadge } from '@/components/PlanUpgradeBadge';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -164,6 +165,7 @@ export default function FuelScreen() {
   }, []);
 
   return (
+    <FadeInOnFocus>
     <View style={styles.screen}>
       <ScreenHeader />
       <ScrollView
@@ -329,6 +331,7 @@ export default function FuelScreen() {
         }
       />
     </View>
+    </FadeInOnFocus>
   );
 }
 

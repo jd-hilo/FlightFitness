@@ -19,9 +19,14 @@ export type AnalyticsProps = Record<
 >;
 
 let client: PostHog | null = null;
+let pendingSuperProps: AnalyticsProps = {};
 
 export function bindAnalytics(instance: PostHog): void {
   client = instance;
+  if (Object.keys(pendingSuperProps).length > 0) {
+    instance.register(pendingSuperProps as Parameters<PostHog['register']>[0]);
+    pendingSuperProps = {};
+  }
 }
 
 export function track(event: string, props?: AnalyticsProps): void {
@@ -33,7 +38,11 @@ export function track(event: string, props?: AnalyticsProps): void {
 }
 
 export function registerSuperProps(props: AnalyticsProps): void {
-  client?.register(props as Parameters<PostHog['register']>[0]);
+  if (!client) {
+    pendingSuperProps = { ...pendingSuperProps, ...props };
+    return;
+  }
+  client.register(props as Parameters<PostHog['register']>[0]);
 }
 
 export function unregisterSuperProp(key: string): void {

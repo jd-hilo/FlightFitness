@@ -10,6 +10,7 @@ import {
   persistProfileFirstName,
   pullProfileFirstNameIntoStore,
 } from '@/lib/api/profileFirstName';
+import { requestMetaTrackingPermission } from '@/lib/metaAds';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 
 const FIRST_NAME_MAX = 40;
@@ -45,6 +46,8 @@ export default function OnboardingNameScreen() {
         const res = await persistProfileFirstName(first);
         if (__DEV__ && !res.ok) console.warn('[persistProfileFirstName]', res.error);
       }
+      // ATT prompt after the user has seen the value prop and committed to onboarding.
+      await requestMetaTrackingPermission();
       router.push('/(onboarding)/body-metrics');
     })();
   };

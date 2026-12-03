@@ -9,6 +9,7 @@ import type { PurchasesPackage } from 'react-native-purchases';
 import { FlightUpgradeOffer } from '@/components/FlightUpgradeOffer';
 import { theme } from '@/constants/theme';
 import { track, type PaywallSource } from '@/lib/analytics';
+import { logMetaPurchaseEvent } from '@/lib/metaAds';
 import {
   customerHasEssentialsEntitlement,
   fetchEssentialsOwnership,
@@ -88,8 +89,9 @@ export default function PaywallScreen() {
       track('subscription purchase started', { source, package: packageId });
       setEssentialsBusy(true);
       try {
-        await purchaseEssentials(plan);
+        const customerInfo = await purchaseEssentials(plan);
         const pkg = plan === 'monthly' ? packages.monthly : packages.lifetime;
+        logMetaPurchaseEvent(customerInfo, pkg);
         track('subscription purchased', {
           source,
           package: packageId,

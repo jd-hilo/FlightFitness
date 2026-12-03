@@ -10,6 +10,11 @@ import { FlightUpgradeOffer } from '@/components/FlightUpgradeOffer';
 import { theme } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import {
+  logMetaCompletedRegistration,
+  logMetaPurchaseEvent,
+  requestMetaTrackingPermission,
+} from '@/lib/metaAds';
+import {
   customerHasEssentialsEntitlement,
   getRevenueCatEssentialsPackages,
   packageIdForEssentialsPlan,
@@ -50,6 +55,8 @@ export default function OnboardingUpgradeOfferScreen() {
   useFocusEffect(
     useCallback(() => {
       track('paywall viewed', { source: 'onboarding' });
+      // No-op if the user already answered the ATT prompt earlier in onboarding.
+      void requestMetaTrackingPermission();
       let cancelled = false;
       void (async () => {
         const pkgs = await getRevenueCatEssentialsPackages();
@@ -66,6 +73,7 @@ export default function OnboardingUpgradeOfferScreen() {
     const { answers } = onboarding;
     if (onboarding.completedAt == null) {
       onboarding.complete(new Date().toISOString());
+      logMetaCompletedRegistration('onboarding');
     }
     track('onboarding completed', {
       goal: answers.goal,
@@ -90,8 +98,9 @@ export default function OnboardingUpgradeOfferScreen() {
       track('subscription purchase started', { source, package: packageId, plan });
       setEssentialsBusy(true);
       try {
-        await purchaseEssentials(plan);
+        const customerInfo = await purchaseEssentials(plan);
         const pkg = plan === 'monthly' ? packages.monthly : packages.lifetime;
+        logMetaPurchaseEvent(customerInfo, pkg);
         track('subscription purchased', {
           source,
           package: packageId,

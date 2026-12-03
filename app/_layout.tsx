@@ -22,6 +22,7 @@ import {
   POSTHOG_HOST,
   posthogConfigured,
 } from '@/lib/posthog';
+import { initMetaAds } from '@/lib/metaAds';
 import { useRevenueCatSubscriptionSync } from '@/lib/revenueCat';
 import { usePostHogUserSync } from '@/lib/usePostHogUserSync';
 
@@ -57,6 +58,10 @@ function PostHogRoot({ children }: { children: ReactNode }) {
 
 export default function RootLayout() {
   useRevenueCatSubscriptionSync();
+
+  useEffect(() => {
+    void initMetaAds();
+  }, []);
 
   const [loaded, error] = useFonts({
     Epilogue_700Bold,

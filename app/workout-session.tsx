@@ -19,8 +19,10 @@ import { ExerciseNotesModal } from '@/components/plan/ExerciseNotesModal';
 import { NumberStepper } from '@/components/plan/NumberStepper';
 import { ExerciseIcon } from '@/components/plan/ExerciseIcon';
 import { RestTimerOverlay } from '@/components/workout/RestTimerOverlay';
+import { SavingWorkoutModal } from '@/components/workout/SavingWorkoutModal';
 import { theme } from '@/constants/theme';
 import { formatDuration } from '@/lib/formatDuration';
+import { exitToTrain, waitForWorkoutSave } from '@/lib/waitForWorkoutSave';
 import { currentSetLabel } from '@/lib/workoutLiveActivity';
 import { paywallHref, track } from '@/lib/analytics';
 import { ensureExerciseSetRows } from '@/lib/exerciseNormalize';
@@ -99,6 +101,8 @@ export default function WorkoutSessionScreen() {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [notesEditor, setNotesEditor] = useState<NotesEditorState | null>(null);
   const [celebrateKey, setCelebrateKey] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const workoutVerseCycle = useMemo(() => {
     if (!session) return [];
     return buildWorkoutVerseCycle(session.sessionId, dailyVerse);
@@ -120,7 +124,7 @@ export default function WorkoutSessionScreen() {
 
   useEffect(() => {
     if (!session) {
-      router.replace('/(tabs)/train');
+      if (!savingRef.current) router.replace('/(tabs)/train');
       return;
     }
     setFocus(findFirstIncompleteSet(session.exercises));
@@ -237,7 +241,7 @@ export default function WorkoutSessionScreen() {
 
   const finishAndExit = (saveProgress: boolean) => {
     const live = useActiveWorkoutStore.getState().session;
-    if (!live) return;
+    if (!live) return false;
     const finishedAt = new Date().toISOString();
     const durationSec = getElapsedSeconds();
     const volumeLb = volumeLbFromExercises(live.exercises);
@@ -292,11 +296,35 @@ export default function WorkoutSessionScreen() {
       );
     }
     finishSession();
-    showVerse(dailyVerse, 'Whatever you do, work at it with all your heart.');
-    router.replace('/(tabs)/train');
+    return true;
   };
 
-  if (!session) return null;
+  const celebrateAndLeave = () => {
+    showVerse(dailyVerse, 'Whatever you do, work at it with all your heart.');
+    exitToTrain();
+  };
+
+  const onSaveAndFinish = () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    const saved = finishAndExit(true);
+    if (!saved) {
+      savingRef.current = false;
+      setSaving(false);
+      return;
+    }
+    void waitForWorkoutSave().finally(celebrateAndLeave);
+  };
+
+  if (!session) {
+    if (!saving) return null;
+    return (
+      <View style={styles.screen}>
+        <SavingWorkoutModal visible />
+      </View>
+    );
+  }
 
   const paused = session.pausedAt != null;
   const completedSets = session.exercises.reduce((acc, ex) => {
@@ -320,12 +348,14 @@ export default function WorkoutSessionScreen() {
         { text: 'Keep going', style: 'cancel' },
         {
           text: 'Finish without saving',
-          onPress: () => finishAndExit(false),
+          onPress: () => {
+            if (finishAndExit(false)) celebrateAndLeave();
+          },
         },
         {
           text: 'Save & finish',
           style: 'default',
-          onPress: () => finishAndExit(true),
+          onPress: onSaveAndFinish,
         },
       ]
     );
@@ -554,6 +584,7 @@ export default function WorkoutSessionScreen() {
         onComplete={endRest}
       />
       {rest == null ? <ConfettiBurst playKey={celebrateKey} /> : null}
+      <SavingWorkoutModal visible={saving} />
     </View>
   );
 }

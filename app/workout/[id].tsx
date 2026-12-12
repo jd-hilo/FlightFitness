@@ -15,7 +15,9 @@ import { ExerciseEditorModal } from '@/components/plan/ExerciseEditorModal';
 import { ExerciseIcon } from '@/components/plan/ExerciseIcon';
 import { ExerciseNotesButton } from '@/components/plan/ExerciseNotesButton';
 import { ExerciseNotesModal } from '@/components/plan/ExerciseNotesModal';
+import { SavingWorkoutModal } from '@/components/workout/SavingWorkoutModal';
 import { theme } from '@/constants/theme';
+import { exitToTrain, waitForWorkoutSave } from '@/lib/waitForWorkoutSave';
 import { ensureExerciseSetRows } from '@/lib/exerciseNormalize';
 import {
   getContiguousSupersetIndices,
@@ -48,6 +50,10 @@ export default function WorkoutDetailScreen() {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [notesEditor, setNotesEditor] = useState<NotesEditorState | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [libraryReady, setLibraryReady] = useState(() =>
+    useWorkoutLibraryStore.persist.hasHydrated()
+  );
 
   const workout = useMemo(
     () => workouts.find((w) => w.id === id) ?? null,
@@ -55,32 +61,53 @@ export default function WorkoutDetailScreen() {
   );
 
   useEffect(() => {
+    if (useWorkoutLibraryStore.persist.hasHydrated()) setLibraryReady(true);
+    return useWorkoutLibraryStore.persist.onFinishHydration(() => setLibraryReady(true));
+  }, []);
+
+  useEffect(() => {
     if (workout) setTitleDraft(workout.title);
   }, [workout?.id, workout?.title]);
 
   useEffect(() => {
-    if (id && !workout && workouts.length >= 0) {
+    if (!libraryReady) return;
+    if (id && !workout) {
       router.replace('/(tabs)/train');
     }
-  }, [id, workout, workouts.length]);
+  }, [libraryReady, id, workout]);
 
-  const leave = useCallback(() => {
+  const persistTitle = useCallback(() => {
     if (id && titleDraft.trim()) {
       updateWorkoutTitle(id, titleDraft.trim());
     }
-    router.back();
   }, [id, titleDraft, updateWorkoutTitle]);
 
-  if (!workout) return null;
+  const onBack = useCallback(() => {
+    persistTitle();
+    router.back();
+  }, [persistTitle]);
+
+  const onSave = useCallback(() => {
+    if (saving) return;
+    setSaving(true);
+    persistTitle();
+    void waitForWorkoutSave().finally(() => {
+      exitToTrain();
+    });
+  }, [persistTitle, saving]);
+
+  if (!libraryReady || !workout) {
+    return <View style={styles.screen} />;
+  }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
-        <Pressable onPress={leave} hitSlop={12}>
+        <Pressable onPress={onBack} hitSlop={12} disabled={saving}>
           <Text style={styles.headerBtn}>Back</Text>
         </Pressable>
         <Text style={styles.headerTitle}>Edit workout</Text>
-        <Pressable onPress={leave} hitSlop={12}>
+        <Pressable onPress={onSave} hitSlop={12} disabled={saving}>
           <Text style={styles.headerBtnPrimary}>Save</Text>
         </Pressable>
       </View>
@@ -224,6 +251,8 @@ export default function WorkoutDetailScreen() {
             : undefined
         }
       />
+
+      <SavingWorkoutModal visible={saving} />
 
       <ExerciseNotesModal
         visible={notesEditor != null}

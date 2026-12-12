@@ -287,6 +287,14 @@ export function scheduleTrackingRemoteSave(delayMs = 800) {
   });
 }
 
+/** Resolves when the current queued remote save finishes, including failures. */
+export function trackingRemoteSaveSettled(): Promise<void> {
+  return saveChain.then(
+    () => undefined,
+    () => undefined
+  );
+}
+
 export async function deleteRemoteWorkout(workoutId: string) {
   const uid = await requireUserId();
   if (!uid || !supabase) return;

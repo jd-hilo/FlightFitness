@@ -21,6 +21,7 @@ import { ExerciseIcon } from '@/components/plan/ExerciseIcon';
 import { RestTimerOverlay } from '@/components/workout/RestTimerOverlay';
 import { theme } from '@/constants/theme';
 import { formatDuration } from '@/lib/formatDuration';
+import { currentSetLabel } from '@/lib/workoutLiveActivity';
 import { paywallHref, track } from '@/lib/analytics';
 import { ensureExerciseSetRows } from '@/lib/exerciseNormalize';
 import { volumeLbFromExercises } from '@/lib/insights/workoutInsights';
@@ -45,6 +46,7 @@ import {
 } from '@/lib/workoutVerseCycle';
 import { prefetchVersePassage } from '@/lib/versePassageCache';
 import { useActiveWorkoutStore } from '@/stores/activeWorkoutStore';
+import { useWorkoutLiveStore } from '@/stores/workoutLiveStore';
 import { useDailyContentStore } from '@/stores/dailyContentStore';
 import { useExerciseHistoryStore } from '@/stores/exerciseHistoryStore';
 import { useRestVerseModeStore } from '@/stores/restVerseModeStore';
@@ -151,6 +153,46 @@ export default function WorkoutSessionScreen() {
       if (current?.nextFocus) setFocus(current.nextFocus);
       return null;
     });
+  }, []);
+
+  const skipRestToken = useWorkoutLiveStore((s) => s.skipRestToken);
+  const handledSkip = useRef(0);
+  const restEndsAtRef = useRef<number | null>(null);
+  const restKeyRef = useRef('');
+  const restKey = rest ? `${rest.verseIndex}|${rest.seconds}|${rest.nextLabel}` : '';
+
+  useEffect(() => {
+    if (!session) {
+      handledSkip.current = skipRestToken;
+      restEndsAtRef.current = null;
+      restKeyRef.current = '';
+      useWorkoutLiveStore.getState().clearRest();
+      return;
+    }
+    if (skipRestToken !== handledSkip.current) {
+      handledSkip.current = skipRestToken;
+      restEndsAtRef.current = null;
+      restKeyRef.current = '';
+      endRest();
+      return;
+    }
+    if (restKey !== restKeyRef.current) {
+      restKeyRef.current = restKey;
+      restEndsAtRef.current = rest ? Date.now() + rest.seconds * 1000 : null;
+    }
+    const nextLabel = rest?.nextLabel?.replace(/^Next:\s*/, '') ?? null;
+    useWorkoutLiveStore.getState().setContext({
+      currentLabel:
+        rest && nextLabel ? nextLabel : currentSetLabel(session.exercises, focus),
+      restEndsAtMs: restEndsAtRef.current,
+      restNextLabel: rest?.nextLabel ?? null,
+    });
+  }, [session, focus, rest, restKey, skipRestToken, endRest]);
+
+  useEffect(() => {
+    return () => {
+      useWorkoutLiveStore.getState().clearRest();
+    };
   }, []);
 
   const handleSetPress = (exerciseIndex: number, setRowIndex: number, completed: boolean) => {

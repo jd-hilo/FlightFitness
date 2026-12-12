@@ -24,8 +24,8 @@ type ActiveWorkoutState = {
   startSession: (workout: SavedWorkout) => void;
   finishSession: () => void;
   cancelSession: () => void;
-  pauseSession: () => void;
-  resumeSession: () => void;
+  pauseSession: (at?: string) => void;
+  resumeSession: (at?: string) => void;
   toggleSetComplete: (exerciseIndex: number, setRowIndex: number) => void;
   completeSetRow: (exerciseIndex: number, setRowIndex: number) => void;
   updateSetRow: (
@@ -96,21 +96,30 @@ export const useActiveWorkoutStore = create<ActiveWorkoutState>()(
 
       cancelSession: () => set({ session: null }),
 
-      pauseSession: () => {
+      pauseSession: (at) => {
         const s = get().session;
         if (!s || s.pausedAt || s.finishedAt) return;
-        set({ session: { ...s, pausedAt: new Date().toISOString() } });
+        const start = new Date(s.startedAt).getTime();
+        let when = at ? new Date(at).getTime() : Date.now();
+        if (!Number.isFinite(when) || when < start || when > Date.now() + 5000) {
+          when = Date.now();
+        }
+        set({ session: { ...s, pausedAt: new Date(when).toISOString() } });
       },
 
-      resumeSession: () => {
+      resumeSession: (at) => {
         const s = get().session;
         if (!s?.pausedAt) return;
-        const pauseMs = Date.now() - new Date(s.pausedAt).getTime();
+        const pausedAt = new Date(s.pausedAt).getTime();
+        let end = at ? new Date(at).getTime() : Date.now();
+        if (!Number.isFinite(end) || end < pausedAt || end > Date.now() + 5000) {
+          end = Date.now();
+        }
         set({
           session: {
             ...s,
             pausedAt: null,
-            accumulatedPauseMs: s.accumulatedPauseMs + Math.max(0, pauseMs),
+            accumulatedPauseMs: s.accumulatedPauseMs + Math.max(0, end - pausedAt),
           },
         });
       },

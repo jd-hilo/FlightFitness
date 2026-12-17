@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
 import { PostHogScreenTracker } from '@/components/PostHogScreenTracker';
+import { WorkoutLiveActivityBridge } from '@/components/WorkoutLiveActivityBridge';
 import { AnalyticsBinder } from '@/components/AnalyticsBinder';
 import { navigationDarkTheme, theme } from '@/constants/theme';
 import {
@@ -82,6 +83,7 @@ export default function RootLayout() {
       <PostHogRoot>
         <ThemeProvider value={navigationDarkTheme}>
           <StatusBar style="light" />
+          <WorkoutLiveActivityBridge />
           <Stack
             screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
             <Stack.Screen name="index" />
@@ -90,6 +92,10 @@ export default function RootLayout() {
             <Stack.Screen name="(onboarding)" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="workout-session" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="workout-action"
+              options={{ headerShown: false, animation: 'none' }}
+            />
             <Stack.Screen name="workout/[id]" options={{ headerShown: false }} />
             <Stack.Screen
               name="grocery"

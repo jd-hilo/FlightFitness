@@ -14,7 +14,13 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.jdhilo.flightfitness",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.jdhilo.flightfitness"
+        ]
       }
     },
     "android": {
@@ -43,7 +49,9 @@
           "imageWidth": 50
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "./plugins/withIphoneWorkoutLiveActivity",
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true

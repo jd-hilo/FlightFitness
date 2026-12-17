@@ -26,6 +26,7 @@
     "coaches": "npm --prefix coaches run dev"
   },
   "dependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@expo-google-fonts/epilogue": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo/vector-icons": "^15.0.3",
@@ -62,6 +63,7 @@
     "react-native-url-polyfill": "^3.0.0",
     "react-native-web": "~0.21.0",
     "react-native-worklets": "0.5.1",
+    "workout-live-activity": "file:modules/workout-live-activity",
     "zod": "^4.3.6",
     "zustand": "^5.0.12"
   },

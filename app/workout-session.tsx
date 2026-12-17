@@ -19,8 +19,11 @@ import { ExerciseNotesModal } from '@/components/plan/ExerciseNotesModal';
 import { NumberStepper } from '@/components/plan/NumberStepper';
 import { ExerciseIcon } from '@/components/plan/ExerciseIcon';
 import { RestTimerOverlay } from '@/components/workout/RestTimerOverlay';
+import { SavingWorkoutModal } from '@/components/workout/SavingWorkoutModal';
 import { theme } from '@/constants/theme';
 import { formatDuration } from '@/lib/formatDuration';
+import { exitToTrain, waitForWorkoutSave } from '@/lib/waitForWorkoutSave';
+import { currentSetLabel } from '@/lib/workoutLiveActivity';
 import { paywallHref, track } from '@/lib/analytics';
 import { ensureExerciseSetRows } from '@/lib/exerciseNormalize';
 import { volumeLbFromExercises } from '@/lib/insights/workoutInsights';
@@ -45,6 +48,7 @@ import {
 } from '@/lib/workoutVerseCycle';
 import { prefetchVersePassage } from '@/lib/versePassageCache';
 import { useActiveWorkoutStore } from '@/stores/activeWorkoutStore';
+import { useWorkoutLiveStore } from '@/stores/workoutLiveStore';
 import { useDailyContentStore } from '@/stores/dailyContentStore';
 import { useExerciseHistoryStore } from '@/stores/exerciseHistoryStore';
 import { useRestVerseModeStore } from '@/stores/restVerseModeStore';
@@ -97,6 +101,8 @@ export default function WorkoutSessionScreen() {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [notesEditor, setNotesEditor] = useState<NotesEditorState | null>(null);
   const [celebrateKey, setCelebrateKey] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const workoutVerseCycle = useMemo(() => {
     if (!session) return [];
     return buildWorkoutVerseCycle(session.sessionId, dailyVerse);
@@ -118,7 +124,7 @@ export default function WorkoutSessionScreen() {
 
   useEffect(() => {
     if (!session) {
-      router.replace('/(tabs)/train');
+      if (!savingRef.current) router.replace('/(tabs)/train');
       return;
     }
     setFocus(findFirstIncompleteSet(session.exercises));
@@ -151,6 +157,46 @@ export default function WorkoutSessionScreen() {
       if (current?.nextFocus) setFocus(current.nextFocus);
       return null;
     });
+  }, []);
+
+  const skipRestToken = useWorkoutLiveStore((s) => s.skipRestToken);
+  const handledSkip = useRef(0);
+  const restEndsAtRef = useRef<number | null>(null);
+  const restKeyRef = useRef('');
+  const restKey = rest ? `${rest.verseIndex}|${rest.seconds}|${rest.nextLabel}` : '';
+
+  useEffect(() => {
+    if (!session) {
+      handledSkip.current = skipRestToken;
+      restEndsAtRef.current = null;
+      restKeyRef.current = '';
+      useWorkoutLiveStore.getState().clearRest();
+      return;
+    }
+    if (skipRestToken !== handledSkip.current) {
+      handledSkip.current = skipRestToken;
+      restEndsAtRef.current = null;
+      restKeyRef.current = '';
+      endRest();
+      return;
+    }
+    if (restKey !== restKeyRef.current) {
+      restKeyRef.current = restKey;
+      restEndsAtRef.current = rest ? Date.now() + rest.seconds * 1000 : null;
+    }
+    const nextLabel = rest?.nextLabel?.replace(/^Next:\s*/, '') ?? null;
+    useWorkoutLiveStore.getState().setContext({
+      currentLabel:
+        rest && nextLabel ? nextLabel : currentSetLabel(session.exercises, focus),
+      restEndsAtMs: restEndsAtRef.current,
+      restNextLabel: rest?.nextLabel ?? null,
+    });
+  }, [session, focus, rest, restKey, skipRestToken, endRest]);
+
+  useEffect(() => {
+    return () => {
+      useWorkoutLiveStore.getState().clearRest();
+    };
   }, []);
 
   const handleSetPress = (exerciseIndex: number, setRowIndex: number, completed: boolean) => {
@@ -195,7 +241,7 @@ export default function WorkoutSessionScreen() {
 
   const finishAndExit = (saveProgress: boolean) => {
     const live = useActiveWorkoutStore.getState().session;
-    if (!live) return;
+    if (!live) return false;
     const finishedAt = new Date().toISOString();
     const durationSec = getElapsedSeconds();
     const volumeLb = volumeLbFromExercises(live.exercises);
@@ -250,11 +296,35 @@ export default function WorkoutSessionScreen() {
       );
     }
     finishSession();
-    showVerse(dailyVerse, 'Whatever you do, work at it with all your heart.');
-    router.replace('/(tabs)/train');
+    return true;
   };
 
-  if (!session) return null;
+  const celebrateAndLeave = () => {
+    showVerse(dailyVerse, 'Whatever you do, work at it with all your heart.');
+    exitToTrain();
+  };
+
+  const onSaveAndFinish = () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    const saved = finishAndExit(true);
+    if (!saved) {
+      savingRef.current = false;
+      setSaving(false);
+      return;
+    }
+    void waitForWorkoutSave().finally(celebrateAndLeave);
+  };
+
+  if (!session) {
+    if (!saving) return null;
+    return (
+      <View style={styles.screen}>
+        <SavingWorkoutModal visible />
+      </View>
+    );
+  }
 
   const paused = session.pausedAt != null;
   const completedSets = session.exercises.reduce((acc, ex) => {
@@ -278,12 +348,14 @@ export default function WorkoutSessionScreen() {
         { text: 'Keep going', style: 'cancel' },
         {
           text: 'Finish without saving',
-          onPress: () => finishAndExit(false),
+          onPress: () => {
+            if (finishAndExit(false)) celebrateAndLeave();
+          },
         },
         {
           text: 'Save & finish',
           style: 'default',
-          onPress: () => finishAndExit(true),
+          onPress: onSaveAndFinish,
         },
       ]
     );
@@ -512,6 +584,7 @@ export default function WorkoutSessionScreen() {
         onComplete={endRest}
       />
       {rest == null ? <ConfettiBurst playKey={celebrateKey} /> : null}
+      <SavingWorkoutModal visible={saving} />
     </View>
   );
 }

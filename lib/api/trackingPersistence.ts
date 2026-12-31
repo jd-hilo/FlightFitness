@@ -26,9 +26,40 @@ import type { Exercise } from '@/types/plan';
 
 let isHydratingTracking = false;
 let saveChain: Promise<void> = Promise.resolve();
+let pullInFlight: Promise<void> | null = null;
+let hydrationWaiters: Array<() => void> = [];
 
 function shouldSkipRemoteSave() {
   return isHydratingTracking;
+}
+
+function waitUntilNotHydrating(): Promise<void> {
+  if (!isHydratingTracking) return Promise.resolve();
+  return new Promise((resolve) => {
+    hydrationWaiters.push(resolve);
+  });
+}
+
+function endHydration() {
+  isHydratingTracking = false;
+  const waiters = hydrationWaiters;
+  hydrationWaiters = [];
+  for (const resolve of waiters) resolve();
+}
+
+async function waitForSaveChain() {
+  let pending = saveChain;
+  await pending.then(
+    () => undefined,
+    () => undefined
+  );
+  while (saveChain !== pending) {
+    pending = saveChain;
+    await pending.then(
+      () => undefined,
+      () => undefined
+    );
+  }
 }
 
 async function requireUserId(): Promise<string | null> {
@@ -62,12 +93,41 @@ function mergeWorkouts(local: SavedWorkout[], remote: SavedWorkout[]): SavedWork
   );
 }
 
+function sessionMergeStamp(session: WorkoutSessionLogEntry): number {
+  const stamp = session.updatedAt || session.finishedAt || '';
+  const ms = new Date(stamp).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 function mergeSessions(
   local: WorkoutSessionLogEntry[],
   remote: WorkoutSessionLogEntry[]
 ): WorkoutSessionLogEntry[] {
   const map = new Map<string, WorkoutSessionLogEntry>();
-  for (const s of [...remote, ...local]) map.set(s.id, s);
+  for (const s of remote) map.set(s.id, s);
+  for (const s of local) {
+    const cur = map.get(s.id);
+    if (!cur) {
+      map.set(s.id, s);
+      continue;
+    }
+    // Prefer the local row when it was edited at least as recently as remote.
+    // Remote rows have no updatedAt, so a local duration correction must win
+    // even when the new value is lower than the previously saved one.
+    if (sessionMergeStamp(s) >= sessionMergeStamp(cur)) {
+      map.set(s.id, {
+        ...cur,
+        ...s,
+        updatedAt: s.updatedAt ?? cur.updatedAt,
+      });
+    } else {
+      map.set(s.id, {
+        ...s,
+        ...cur,
+        updatedAt: cur.updatedAt ?? s.updatedAt,
+      });
+    }
+  }
   return [...map.values()]
     .sort((a, b) => new Date(b.finishedAt).getTime() - new Date(a.finishedAt).getTime())
     .slice(0, 200);
@@ -260,10 +320,10 @@ async function pushActivityMeta(
   if (error && __DEV__) console.warn('[tracking] activity meta upsert', error.message);
 }
 
-export async function pushAllTrackingToRemote(): Promise<void> {
-  if (shouldSkipRemoteSave()) return;
+export async function pushAllTrackingToRemote(): Promise<boolean> {
+  if (shouldSkipRemoteSave()) return false;
   const uid = await requireUserId();
-  if (!uid) return;
+  if (!uid) return true;
 
   const weight = useWeightLogStore.getState().entries;
   const workouts = useWorkoutLibraryStore.getState().workouts;
@@ -277,13 +337,19 @@ export async function pushAllTrackingToRemote(): Promise<void> {
   await pushExerciseHistory(uid, exerciseHistory);
   await pushDailyCompletions(uid, byDay);
   await pushActivityMeta(uid, streak, lastStreakIncrementDate);
+  return true;
 }
 
 export function scheduleTrackingRemoteSave(delayMs = 800) {
-  if (shouldSkipRemoteSave()) return;
   saveChain = saveChain.then(async () => {
     if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
-    await pushAllTrackingToRemote();
+    // A pull used to drop saves that landed while it was in flight, which
+    // made a lower logged value snap back to the previous remote number.
+    for (;;) {
+      while (isHydratingTracking) await waitUntilNotHydrating();
+      const pushed = await pushAllTrackingToRemote();
+      if (pushed) break;
+    }
   });
 }
 
@@ -301,19 +367,17 @@ export async function deleteRemoteWorkout(workoutId: string) {
   await supabase.from('user_workouts').delete().eq('user_id', uid).eq('id', workoutId);
 }
 
-export async function pullUserTrackingIntoStores(): Promise<void> {
+async function pullUserTrackingIntoStoresOnce(): Promise<void> {
   if (!supabaseConfigured || !supabase) return;
   const uid = await requireUserId();
   if (!uid) return;
 
+  // Finish writes that already started so this pull does not reload the
+  // previous higher value over a correction the athlete just saved.
+  await waitForSaveChain();
+
   isHydratingTracking = true;
   try {
-    const localWeight = useWeightLogStore.getState().entries;
-    const localWorkouts = useWorkoutLibraryStore.getState().workouts;
-    const localSessions = useWorkoutSessionLogStore.getState().sessions;
-    const localHistory = useExerciseHistoryStore.getState().entries;
-    const localCompletion = useCompletionStore.getState();
-
     const [weightRes, workoutsRes, sessionsRes, historyRes, daysRes, metaRes] =
       await Promise.all([
       supabase.from('weight_entries').select('date_key,weight_lb,updated_at').eq('user_id', uid),
@@ -386,6 +450,14 @@ export async function pullUserTrackingIntoStores(): Promise<void> {
       remoteByDay[key] = day;
     }
 
+    // Read local state after the network round-trip. Snapshotting it before
+    // the fetch let an in-flight pull overwrite a lower value logged meanwhile.
+    const localWeight = useWeightLogStore.getState().entries;
+    const localWorkouts = useWorkoutLibraryStore.getState().workouts;
+    const localSessions = useWorkoutSessionLogStore.getState().sessions;
+    const localHistory = useExerciseHistoryStore.getState().entries;
+    const localCompletion = useCompletionStore.getState();
+
     const mergedWeight = mergeWeightEntries(localWeight, remoteWeight);
     const mergedWorkouts = mergeWorkouts(localWorkouts, remoteWorkouts);
     const mergedSessions = mergeSessions(localSessions, remoteSessions);
@@ -423,10 +495,18 @@ export async function pullUserTrackingIntoStores(): Promise<void> {
       Object.keys(localCompletion.byDay).length > 0;
 
     if (remoteEmpty && localHasData) {
-      isHydratingTracking = false;
+      endHydration();
       await pushAllTrackingToRemote();
     }
   } finally {
-    isHydratingTracking = false;
+    endHydration();
   }
+}
+
+export async function pullUserTrackingIntoStores(): Promise<void> {
+  if (pullInFlight) return pullInFlight;
+  pullInFlight = pullUserTrackingIntoStoresOnce().finally(() => {
+    pullInFlight = null;
+  });
+  return pullInFlight;
 }

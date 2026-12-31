@@ -8,6 +8,10 @@ import {
 } from '@/stores/exerciseHistoryStore';
 import type { WorkoutSessionLogEntry } from '@/stores/workoutSessionLogStore';
 import type { Exercise } from '@/types/plan';
+import {
+  DUPLICATE_SESSION_WINDOW_MS,
+  dedupeNearDuplicateSessions,
+} from '@/lib/insights/sessionDedupe';
 
 /** Epley estimated one-rep max. */
 export function estimateOneRepMax(weightLb: number, reps: number): number {
@@ -141,47 +145,6 @@ export type OverviewStats = {
   totalVolumeLb: number;
   lastVolumeLb: number;
 };
-
-const DUPLICATE_SESSION_WINDOW_MS = 90_000;
-
-function dedupeNearDuplicateSessions(
-  sessions: WorkoutSessionLogEntry[]
-): WorkoutSessionLogEntry[] {
-  const sorted = [...sessions].sort(
-    (a, b) => new Date(b.finishedAt).getTime() - new Date(a.finishedAt).getTime()
-  );
-  const out: WorkoutSessionLogEntry[] = [];
-  for (const session of sorted) {
-    const matchIdx = out.findIndex((existing) => {
-      if (existing.sourceWorkoutId !== session.sourceWorkoutId) return false;
-      return (
-        Math.abs(
-          new Date(existing.finishedAt).getTime() -
-            new Date(session.finishedAt).getTime()
-        ) < DUPLICATE_SESSION_WINDOW_MS
-      );
-    });
-    if (matchIdx < 0) {
-      out.push(session);
-      continue;
-    }
-    const existing = out[matchIdx]!;
-    const preferSession =
-      session.durationSec > existing.durationSec ||
-      (session.durationSec === existing.durationSec &&
-        !!session.title &&
-        !existing.title);
-    const preferred = preferSession ? session : existing;
-    const other = preferSession ? existing : session;
-    out[matchIdx] = {
-      ...preferred,
-      title: preferred.title || other.title,
-      durationSec: Math.max(existing.durationSec, session.durationSec),
-      volumeLb: Math.max(existing.volumeLb ?? 0, session.volumeLb ?? 0),
-    };
-  }
-  return out;
-}
 
 /** Combine logged sessions with session ids inferred from exercise history. */
 export function mergeSessionsForInsights(

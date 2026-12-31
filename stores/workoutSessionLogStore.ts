@@ -15,6 +15,8 @@ export type WorkoutSessionLogEntry = {
   durationSec: number;
   /** Sum of weight × reps for completed sets (lb). */
   volumeLb?: number;
+  /** Local edit time. Used so a later correction wins over a duplicate log. */
+  updatedAt?: string;
 };
 
 type WorkoutSessionLogState = {
@@ -62,6 +64,7 @@ export const useWorkoutSessionLogStore = create<WorkoutSessionLogState>()(
           finishedAt: at,
           durationSec: Math.max(0, durationSec),
           volumeLb: Math.max(0, Math.round(volumeLb ?? 0)),
+          updatedAt: at,
         };
         const withoutDup = get().sessions.filter((s) => s.id !== entryId);
         set({ sessions: [entry, ...withoutDup].slice(0, 200) });
@@ -70,12 +73,13 @@ export const useWorkoutSessionLogStore = create<WorkoutSessionLogState>()(
 
       updateSessionDuration: (sessionId, durationSec, seed) => {
         const next = Math.max(0, Math.floor(durationSec));
+        const updatedAt = new Date().toISOString();
         const existing = get().sessions.find((s) => s.id === sessionId);
         if (existing) {
           if (existing.durationSec === next) return;
           set({
             sessions: get().sessions.map((s) =>
-              s.id === sessionId ? { ...s, durationSec: next } : s
+              s.id === sessionId ? { ...s, durationSec: next, updatedAt } : s
             ),
           });
           scheduleTrackingRemoteSave();
@@ -84,7 +88,7 @@ export const useWorkoutSessionLogStore = create<WorkoutSessionLogState>()(
         if (!seed || seed.id !== sessionId) return;
         set({
           sessions: [
-            { ...seed, durationSec: next },
+            { ...seed, durationSec: next, updatedAt },
             ...get().sessions,
           ].slice(0, 200),
         });
